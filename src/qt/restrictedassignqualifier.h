@@ -50,6 +50,11 @@ public:
     AssetFilterProxy *assetFilterProxy;
     QCompleter* completer;
 
+public Q_SLOTS:
+    // Connected to buttonClear via SLOT(clear()). Declaring it as a plain
+    // member function left it out of the meta-object, so the connection failed
+    // at runtime ("QObject::connect: No such slot AssignQualifier::clear()")
+    // and the Clear button did nothing.
     void clear();
 
 private:

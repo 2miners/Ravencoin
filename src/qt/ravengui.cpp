@@ -769,12 +769,24 @@ void RavenGUI::createToolBars()
                     // Get the data from the network request
                     QString answer = reply->readAll();
 
-                    // Create regex expression to find the value with 8 decimals
-                    QRegExp rx("\\d*.\\d\\d\\d\\d\\d\\d\\d\\d");
-                    rx.indexIn(answer);
+                    // The request asks for both live USDT markets at once, so the
+                    // reply is an array. Pick each price out by its symbol rather
+                    // than by position — Binance does not guarantee the ordering.
+                    QRegExp rxRvn("\"RVNUSDT\",\"price\":\"([0-9.]+)\"");
+                    QRegExp rxBtc("\"BTCUSDT\",\"price\":\"([0-9.]+)\"");
+                    double rvnUsd = (rxRvn.indexIn(answer) >= 0) ? rxRvn.cap(1).toDouble() : 0.0;
+                    double btcUsd = (rxBtc.indexIn(answer) >= 0) ? rxBtc.cap(1).toDouble() : 0.0;
 
-                    // List the found values
-                    QStringList list = rx.capturedTexts();
+                    // Every BTC-denominated unit (BTC/mBTC/uBTC/Satoshi) is derived
+                    // here, because the RVN/BTC market Binance still reports has
+                    // been delisted and its price no longer tracks reality.
+                    bool wantsBtc = (QString(this->currentPriceDisplay->Ticker) == "RVNBTC");
+                    double base = wantsBtc ? ((btcUsd > 0.0) ? rvnUsd / btcUsd : 0.0)
+                                           : rvnUsd;
+
+                    QStringList list;
+                    if (rvnUsd > 0.0 && (!wantsBtc || btcUsd > 0.0))
+                        list << QString::number(base, 'f', 12);
 
                     QString currentPriceStyleSheet = ".QLabel{color: %1;}";
                     // Evaluate the current and next numbers and assign a color (green for positive, red for negative)
@@ -1879,7 +1891,13 @@ void RavenGUI::onCurrencyChange(int newIndex)
 
 void RavenGUI::getPriceInfo()
 {
-    request->setUrl(QUrl(QString("https://api.binance.com/api/v1/ticker/price?symbol=%1").arg(this->currentPriceDisplay->Ticker)));
+    // Binance delisted the RVN/BTC market. Its endpoint still answers, but with a
+    // stale price (~10 sat) about 2.4x the real rate — deriving RVN/BTC from the
+    // live RVNUSDT and BTCUSDT markets yields ~4.4 sat, which matches other
+    // exchanges. Fetch both in one request; the reply handler does the division.
+    // (v1 is also long deprecated, hence v3.)
+    request->setUrl(QUrl("https://api.binance.com/api/v3/ticker/price"
+                         "?symbols=%5B%22RVNUSDT%22,%22BTCUSDT%22%5D"));
     networkManager->get(*request);
 }
 

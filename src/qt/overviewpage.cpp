@@ -23,6 +23,7 @@
 #include <QDateTime>
 #include <QPainter>
 #include <QDesktopServices>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <validation.h>
 #include <utiltime.h>
@@ -536,7 +537,7 @@ void OverviewPage::handleAssetRightClicked(const QModelIndex &index)
             else if (action->objectName() == "Copy Hash")
                 GUIUtil::setClipboard(ipfshash);
             else if (action->objectName() == "Browse") {
-                QDesktopServices::openUrl(QUrl::fromUserInput(ipfsbrowser.replace("%s", ipfshash)));
+                GUIUtil::openUrlOrCopy(QUrl::fromUserInput(ipfsbrowser.replace("%s", ipfshash)), this);
             }
         }
     }
@@ -724,7 +725,7 @@ void OverviewPage::openIPFSForAsset(const QModelIndex &index)
                                                         + ipfsurl.toString()
                                                     ))
         {
-        QDesktopServices::openUrl(ipfsurl);
+            GUIUtil::openUrlOrCopy(ipfsurl, this);
         }
     }
 }

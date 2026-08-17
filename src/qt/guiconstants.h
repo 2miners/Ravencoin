@@ -17,20 +17,30 @@ static const int STATUSBAR_ICONSIZE = 16;
 
 static const bool DEFAULT_SPLASHSCREEN = true;
 
-/* Invalid field background style */
-#define STYLE_INVALID "background:#FF8080; border: 1px solid lightgray; padding: 0px;"
+/* Invalid field background style.
+   Softened from the original #FF8080: a full-strength alarm colour behind
+   editable text hurts legibility while typing. This tint reads clearly as
+   "wrong" but keeps the field readable, and the border carries the signal. */
+#define STYLE_INVALID "background:#fdecea; border: 1px solid #d9534f; padding: 0px;"
 #define STYLE_VALID "border: 1px solid lightgray; padding: 0px;"
 
-/* Transaction list -- unconfirmed transaction */
-#define COLOR_UNCONFIRMED QColor(128, 128, 128)
-/* Transaction list -- negative amount */
-#define COLOR_NEGATIVE QColor(255, 0, 0)
+/* Transaction list -- unconfirmed transaction.
+   Neutral greys were two near-identical values (128 and 140) that no one can
+   tell apart. Both now sit on the Ravencoin blue axis so muted text belongs to
+   the same palette as the rest of the UI instead of looking washed out. */
+#define COLOR_UNCONFIRMED QColor("#8a92a6")
+/* Transaction list -- negative amount.
+   Pure rgb(255,0,0) vibrates against light backgrounds and is the single most
+   dated element of the palette. Same semantic weight, calmer rendering. */
+#define COLOR_NEGATIVE QColor("#c8372d")
 /* Transaction list -- bare address (without label) */
-#define COLOR_BAREADDRESS QColor(140, 140, 140)
-/* Transaction list -- TX status decoration - open until date */
-#define COLOR_TX_STATUS_OPENUNTILDATE QColor(64, 64, 255)
+#define COLOR_BAREADDRESS QColor("#9aa2b5")
+/* Transaction list -- TX status decoration - open until date.
+   Was rgb(64,64,255), an electric blue unrelated to the brand. Now the
+   existing Ravencoin light blue, so status decorations match the toolbar. */
+#define COLOR_TX_STATUS_OPENUNTILDATE QColor("#5874cf")
 /* Transaction list -- TX status decoration - danger, tx needs attention */
-#define COLOR_TX_STATUS_DANGER QColor(200, 100, 100)
+#define COLOR_TX_STATUS_DANGER QColor("#d9534f")
 /* Transaction list -- TX status decoration - default color */
 #define COLOR_BLACK QColor(0, 0, 0)
 /* Widget Background color - default color */

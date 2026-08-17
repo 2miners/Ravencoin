@@ -666,7 +666,9 @@ void CreateAssetDialog::openIpfsBrowser()
                                                         tr("Open the following IPFS content in your default browser?\n")
                                                         + ipfsurl.toString()
                                                     ))
-        QDesktopServices::openUrl(ipfsurl);
+        {
+            GUIUtil::openUrlOrCopy(ipfsurl, this);
+        }
     }
 }
 

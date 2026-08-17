@@ -175,6 +175,18 @@ $(package)_config_opts_i686_android += -android-arch i686
 
 $(package)_build_env  = QT_RCC_TEST=1
 $(package)_build_env += QT_RCC_SOURCE_DATE_OVERRIDE=1
+
+# Qt 5.12 predates the header cleanups in current libstdc++/libc++, so many of
+# its own sources reach for std::numeric_limits / std::runtime_error without
+# including <limits> / <stdexcept>. Force-including both is far more reliable
+# than chasing the individual headers. These reach the TARGET build only
+# (the mkspec lines below are gated on !host_build) — the host qmake bootstrap
+# is handled separately in preprocess_cmds.
+$(package)_cxxflags += -include limits -include stdexcept
+
+# rand_s() is an MSVC extension; mingw only declares it when _CRT_RAND_S is
+# defined, otherwise qrandom.cpp fails with "'rand_s' was not declared".
+$(package)_cppflags_mingw32 += -D_CRT_RAND_S
 endef
 
 define $(package)_fetch_cmds
@@ -219,7 +231,25 @@ endef
 #
 # 8. Adjust a regex in toolchain.prf, to accommodate Guix's usage of
 # CROSS_LIBRARY_PATH. See #15277.
+# The host tools (qmake, moc, rcc) are compiled with the BUILD machine's
+# compiler, so the mkspec cxxflags below never reach them — they are all gated
+# on !host_build. With a current compiler the qmake bootstrap dies on
+# "'numeric_limits' is not a member of 'std'". Patch the headers directly.
+#
+# The #ifdef __cplusplus guard is REQUIRED: qglobal.h is also included from C
+# translation units, and <limits> is C++-only — without the guard the build
+# fails with "fatal error: limits: No such file or directory".
+#
+# perl, not sed: BSD sed silently ignores the GNU `0,/re/` address form, so a
+# sed-based patch here would appear to succeed while changing nothing.
 define $(package)_preprocess_cmds
+  for f in qtbase/src/corelib/global/qendian.h \
+           qtbase/src/corelib/global/qglobal.h \
+           qtbase/src/corelib/global/qfloat16.h \
+           qtbase/src/corelib/tools/qbytearraymatcher.h \
+           qtbase/src/corelib/tools/qalgorithms.h; do \
+    perl -0pi -e 's|^#include|#ifdef __cplusplus\n#include <limits>\n#include <stdexcept>\n#endif\n#include|m' "$$$$f" || exit 1; \
+  done && \
   patch -p1 -i $($(package)_patch_dir)/drop_lrelease_dependency.patch && \
   patch -p1 -i $($(package)_patch_dir)/dont_hardcode_pwd.patch && \
   patch -p1 -i $($(package)_patch_dir)/fix_qt_pkgconfig.patch && \
@@ -242,10 +272,10 @@ define $(package)_preprocess_cmds
   echo "!host_build: QMAKE_LFLAGS     += $($(package)_ldflags)" >> qtbase/mkspecs/common/gcc-base.conf && \
   sed -i.old "s|QMAKE_CFLAGS           += |!host_build: QMAKE_CFLAGS            = $($(package)_cflags) $($(package)_cppflags) |" qtbase/mkspecs/win32-g++/qmake.conf && \
   sed -i.old "s|QMAKE_CXXFLAGS         += |!host_build: QMAKE_CXXFLAGS            = $($(package)_cxxflags) $($(package)_cppflags) |" qtbase/mkspecs/win32-g++/qmake.conf && \
-  sed -i.old "0,/^QMAKE_LFLAGS_/s|^QMAKE_LFLAGS_|!host_build: QMAKE_LFLAGS            = $($(package)_ldflags)\n&|" qtbase/mkspecs/win32-g++/qmake.conf && \
-  sed -i.old "s|QMAKE_CC                = \$$$$\$$$${CROSS_COMPILE}clang|QMAKE_CC                = $($(package)_cc)|" qtbase/mkspecs/common/clang.conf && \
-  sed -i.old "s|QMAKE_CXX               = \$$$$\$$$${CROSS_COMPILE}clang++|QMAKE_CXX               = $($(package)_cxx)|" qtbase/mkspecs/common/clang.conf && \
-  sed -i.old "s/LIBRARY_PATH/(CROSS_)?\0/g" qtbase/mkspecs/features/toolchain.prf
+  echo "!host_build: QMAKE_LFLAGS            = $($(package)_ldflags)" >> qtbase/mkspecs/win32-g++/qmake.conf && \
+  { [ "$(host_os)" != "darwin" ] || sed -i.old "s|QMAKE_CC                = \$$$$\$$$${CROSS_COMPILE}clang|QMAKE_CC                = $($(package)_cc)|" qtbase/mkspecs/common/clang.conf; } && \
+  { [ "$(host_os)" != "darwin" ] || sed -i.old "s|QMAKE_CXX               = \$$$$\$$$${CROSS_COMPILE}clang++|QMAKE_CXX               = $($(package)_cxx)|" qtbase/mkspecs/common/clang.conf; } && \
+  sed -i.old "s/LIBRARY_PATH/(CROSS_)?&/g" qtbase/mkspecs/features/toolchain.prf
 endef
 
 define $(package)_config_cmds

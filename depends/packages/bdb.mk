@@ -9,6 +9,11 @@ define $(package)_set_vars
 $(package)_config_opts=--disable-shared --enable-cxx --disable-replication
 $(package)_config_opts_mingw32=--enable-mingw
 $(package)_config_opts_linux=--with-pic
+# BDB 4.8 (2010) has no test-and-set assembly for arm64 macOS, falls back to
+# UNIX/fcntl, then aborts with "Unable to find a mutex implementation" because
+# fcntl offers no shared latch. Selecting pthreads explicitly is the documented
+# escape hatch; it only affects in-process locking, never the wallet.dat format.
+$(package)_config_opts_darwin=--with-mutex=POSIX/pthreads/library
 $(package)_cxxflags=-std=c++11
 endef
 

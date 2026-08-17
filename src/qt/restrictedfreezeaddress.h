@@ -50,6 +50,10 @@ public:
     AssetFilterProxy *assetFilterProxy;
     QCompleter* completer;
 
+public Q_SLOTS:
+    // Same fix as AssignQualifier: buttonClear connects via SLOT(clear()), so
+    // clear() has to be in the meta-object or the Clear button silently does
+    // nothing ("QObject::connect: No such slot FreezeAddress::clear()").
     void clear();
 
 private:

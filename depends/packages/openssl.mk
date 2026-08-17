@@ -46,6 +46,10 @@ $(package)_config_opts_powerpc_linux=linux-generic32
 $(package)_config_opts_x86_64_darwin=AR=$(host_prefix)/native/bin/x86_64-apple-darwin14-ar
 $(package)_config_opts_x86_64_darwin+=RANLIB=$(host_prefix)/native/bin/x86_64-apple-darwin14-ranlib
 $(package)_config_opts_x86_64_darwin+=darwin64-x86_64-cc
+# Apple Silicon native build: the upstream tree predates arm64 macOS, so no
+# aarch64-darwin target existed. Toolchain comes from xcrun via builders/darwin.mk,
+# so no cctools paths are needed here.
+$(package)_config_opts_aarch64_darwin=darwin64-arm64-cc
 
 $(package)_config_opts_x86_64_mingw32=mingw64
 $(package)_config_opts_i686_mingw32=mingw32
@@ -60,8 +64,17 @@ endef
 define $(package)_preprocess_cmds
 endef
 
+# AR/RANLIB must be passed explicitly. Without them OpenSSL falls back to the
+# build machine's ar, and on macOS that is BSD ar, which silently refuses the
+# mingw COFF objects ("not a mach-o file") and emits a 96-byte empty archive.
+# depends then caches that empty libcrypto.a as a successful build, and the
+# failure only surfaces much later as undefined references to OPENSSL_init_crypto
+# while linking ravend.exe. On Linux hosts the system ar is GNU ar, so this
+# never showed up there.
 define $(package)_config_cmds
   CC="$($(package)_cc)" \
+  AR="$($(package)_ar)" \
+  RANLIB="$($(package)_ranlib)" \
   CXXFLAGS="$($(package)_ccflags)" \
   ./Configure $($(package)_config_opts)
 endef

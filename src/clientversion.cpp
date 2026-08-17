@@ -19,7 +19,13 @@ const std::string CLIENT_NAME("Ravencoin");
 /**
  * Client version number
  */
-#define CLIENT_VERSION_SUFFIX ""
+/* Marks this as an unofficial build. Upstream ships no macOS or Windows binary
+ * for 4.8.0, so these were compiled from the tagged source by PLAY X. The
+ * suffix rides along in the splash screen, the About box and `raven-cli
+ * --version`, which keeps the provenance visible wherever the version is.
+ * Copyright and authorship stay with the Raven Core developers — this only
+ * records who ran the compiler. */
+#define CLIENT_VERSION_SUFFIX "-playx"
 
 
 /**

@@ -62,10 +62,17 @@ HelpMessageDialog::HelpMessageDialog(QWidget *parent, bool about) :
         // Replace newlines with HTML breaks
         licenseInfoHTML.replace("\n", "<br>");
 
+        /// Upstream publishes no macOS or Windows binary for 4.8.0, so this one
+        /// was compiled from source by a third party. State that plainly here:
+        /// an unsigned wallet build whose origin is unclear is exactly the shape
+        /// a malicious one takes, and the honest answer is to name the builder.
+        QString buildInfo = tr("Unofficial build by PLAY X, compiled from the "
+                               "tagged v4.8.0 source. Not an official release.");
+
         ui->aboutMessage->setTextFormat(Qt::RichText);
         ui->scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-        text = version + "\n" + licenseInfo;
-        ui->aboutMessage->setText(version + "<br><br>" + licenseInfoHTML);
+        text = version + "\n" + buildInfo + "\n" + licenseInfo;
+        ui->aboutMessage->setText(version + "<br><br>" + buildInfo + "<br><br>" + licenseInfoHTML);
         ui->aboutMessage->setWordWrap(true);
         ui->helpMessage->setVisible(false);
     } else {

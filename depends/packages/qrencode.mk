@@ -10,7 +10,11 @@ $(package)_config_opts=--disable-shared -without-tools --disable-sdltest
 $(package)_config_opts_linux=--with-pic
 endef
 
+# qrencode.c returns the bare VERSION macro, which older autoheader emitted into
+# config.h. Current autoconf only defines PACKAGE_VERSION, so the identifier is
+# undeclared. Both macros carry the same string ("4.1.1").
 define $(package)_preprocess_cmds
+  sed -i.bak 's/return VERSION;/return PACKAGE_VERSION;/' qrencode.c && \
   ./autogen.sh
 endef
 

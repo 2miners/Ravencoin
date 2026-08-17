@@ -86,6 +86,13 @@ namespace GUIUtil
 
     void setClipboard(const QString& str);
 
+    /** Hand a URL to the user's browser, falling back to the clipboard.
+        QDesktopServices::openUrl() returns false when the platform refuses to
+        launch a browser, and every IPFS call site used to discard that result —
+        so a failure looked exactly like nothing happening. Copying the address
+        and saying so leaves the user with something they can act on. */
+    bool openUrlOrCopy(const QUrl& url, QWidget* parent = nullptr);
+
     /** Get save filename, mimics QFileDialog::getSaveFileName, except that it appends a default suffix
         when no suffix is provided by the user.
 

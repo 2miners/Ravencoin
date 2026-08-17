@@ -47,6 +47,7 @@
 #include <QDesktopWidget>
 #include <QDoubleValidator>
 #include <QFileDialog>
+#include <QMessageBox>
 #include <QFont>
 #include <QLineEdit>
 #include <QSettings>
@@ -853,6 +854,22 @@ void setClipboard(const QString& str)
 {
     QApplication::clipboard()->setText(str, QClipboard::Clipboard);
     QApplication::clipboard()->setText(str, QClipboard::Selection);
+}
+
+bool openUrlOrCopy(const QUrl& url, QWidget* parent)
+{
+    if (QDesktopServices::openUrl(url))
+        return true;
+
+    // Every IPFS call site previously ignored openUrl()'s return value, so a
+    // refusal by the desktop environment was indistinguishable from the click
+    // doing nothing at all. Leave the user something usable instead.
+    setClipboard(url.toString());
+    QMessageBox::information(parent,
+        QObject::tr("Could not open your browser"),
+        QObject::tr("Raven Core could not hand this link to a browser. "
+                    "The address has been copied to your clipboard instead:\n\n%1").arg(url.toString()));
+    return false;
 }
 
 fs::path qstringToBoostPath(const QString &path)
