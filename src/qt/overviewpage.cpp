@@ -16,6 +16,7 @@
 #include "transactiontablemodel.h"
 #include "assetfilterproxy.h"
 #include "assettablemodel.h"
+#include "assettreemodel.h"
 #include "walletmodel.h"
 #include "assetrecord.h"
 
@@ -173,6 +174,35 @@ public:
 
         bool admin = index.data(AssetTableModel::AdministratorRole).toBool();
 
+        /** Tree indentation.
+         *
+         * The view runs with indentation 0 so Qt does not shift the whole row —
+         * that would drag the quantity out of its column, and a ragged right
+         * edge is most of what makes a balance list look untidy. Only the name
+         * moves. Depth is capped at two steps: deeper paths still read fine
+         * because each row shows just its leaf. */
+        const QVariant depthValue = index.data(AssetTreeModel::TreeDepthRole);
+        const int treeDepth = depthValue.toInt();
+        const int indentPx = qMin(treeDepth, 2) * 18;
+        const bool isGroupRow = index.data(AssetTreeModel::IsGroupRole).toBool();
+
+        /** Disclosure gutter, to the LEFT of the pill and outside it.
+         *
+         * Inside the pill it would collide twice over: rows that can expand
+         * would start their name 16px later than rows that cannot, and the
+         * administrator key already occupies that spot in white. Outside, the
+         * triangle sits on the panel background and stays orthogonal to the
+         * colour channel (blue = regular, orange = administrator).
+         *
+         * The gutter does NOT indent with depth — only the name does. Indenting
+         * it too would push the triangle into the pill and pull the amount
+         * column out of line, which is most of what keeps the list tidy.
+         *
+         * The flat search list has no branches, so it gets no gutter at all. */
+        const bool inTree = depthValue.isValid();
+        const int gutterPx = inTree ? 18 : 0;
+        const bool canExpand = inTree && index.model() && index.model()->hasChildren(index);
+
         /** Need to know the heigh to the pixmap. If it is 0 we don't we dont own this asset so dont have room for the icon */
         int nIconSize = admin ? pixmap.height() : 0;
         int nIPFSIconSize = ipfspixmap.height();
@@ -190,12 +220,42 @@ public:
         gradientRect.setTop(gradientRect.top() + 2);
         gradientRect.setBottom(gradientRect.bottom() - 2);
         gradientRect.setRight(gradientRect.right() - 20);
+        gradientRect.setLeft(gradientRect.left() + gutterPx);
 
         int halfheight = (gradientRect.height() - 2*ypad)/2;
 
+        /** Disclosure triangle: 8x6, centred in the gutter and on the pill's
+         *  centre line rather than the row's, since the pill is inset by 2px.
+         *  Rows without children get an empty gutter — a dash or a greyed arrow
+         *  would read as "disabled" rather than "nothing to open". Collapsed
+         *  points right, expanded points down; nothing else changes. */
+        if (canExpand) {
+            const bool expanded = option.state & QStyle::State_Open;
+            const QPointF centre(mainRect.left() + 8.0, gradientRect.center().y() + 1.0);
+
+            QPolygonF triangle;
+            if (expanded) {
+                triangle << QPointF(centre.x() - 4.0, centre.y() - 2.0)
+                         << QPointF(centre.x() + 4.0, centre.y() - 2.0)
+                         << QPointF(centre.x(),       centre.y() + 4.0);
+            } else {
+                triangle << QPointF(centre.x() - 2.0, centre.y() - 4.0)
+                         << QPointF(centre.x() + 4.0, centre.y())
+                         << QPointF(centre.x() - 2.0, centre.y() + 4.0);
+            }
+
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing, true);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(darkModeEnabled ? COLOR_TOOLBAR_NOT_SELECTED_TEXT_DARK_MODE
+                                              : COLOR_LABELS);
+            painter->drawPolygon(triangle);
+            painter->restore();
+        }
+
         /** Create the three main rectangles  (Icon, Name, Amount) */
         QRect assetAdministratorRect(QPoint(20, gradientRect.top() + halfheight/2 - 3*ypad), QSize(nIconSize, nIconSize));
-        QRect assetNameRect(gradientRect.left() + xspace - extraNameSpacing, gradientRect.top()+ypad+(halfheight/2), gradientRect.width() - xspace, halfheight + ypad);
+        QRect assetNameRect(gradientRect.left() + xspace - extraNameSpacing + indentPx, gradientRect.top()+ypad+(halfheight/2), gradientRect.width() - xspace - indentPx, halfheight + ypad);
         QRect amountRect(gradientRect.left() + xspace, gradientRect.top()+ypad+(halfheight/2), gradientRect.width() - xspace - 24, halfheight);
         QRect ipfsLinkRect(QPoint(gradientRect.right() - nIconSize/2, gradientRect.top() + halfheight/1.5), QSize(nIconSize/2, nIconSize/2));
 
@@ -254,8 +314,13 @@ public:
         amountFont.setWeight(QFont::Weight::Normal);
         amountFont.setLetterSpacing(QFont::SpacingType::AbsoluteSpacing, -0.3);
 
-        /** Get the name and formatted amount from the data */
-        QString name = index.data(AssetTableModel::AssetNameRole).toString();
+        /** Get the name and formatted amount from the data.
+         *  DisplayRole is the leaf name inside the tree and the full name in the
+         *  flat search list; AssetNameRole stays full everywhere and is what the
+         *  context menu acts on. Fall back for models that leave DisplayRole empty. */
+        QString name = index.data(Qt::DisplayRole).toString();
+        if (name.isEmpty())
+            name = index.data(AssetTableModel::AssetNameRole).toString();
         QString amountText = index.data(AssetTableModel::FormattedAmountRole).toString();
 
         // Setup the pens
@@ -462,7 +527,23 @@ bool OverviewPage::eventFilter(QObject *object, QEvent *event)
         if (mouseEv->buttons() & Qt::RightButton ) {
             handleAssetRightClicked(currentIndex);
         } else if (mouseEv->buttons() & Qt::LeftButton) {
-            openIPFSForAsset(currentIndex);
+            // A row that draws a disclosure triangle has to open on click, or
+            // the indicator promises something the row does not do. The gutter
+            // is the left 18px, outside the pill; clicking a parent row anywhere
+            // toggles it, while rows with no children fall through to IPFS as
+            // before. Group headers and unique summaries hold no asset at all,
+            // so for them expanding is the only sensible action.
+            const bool inTree = currentIndex.data(AssetTreeModel::TreeDepthRole).isValid();
+            const bool hasKids = inTree && ui->listAssets->model()
+                                 && ui->listAssets->model()->hasChildren(currentIndex);
+            const bool isGroup = currentIndex.data(AssetTreeModel::IsGroupRole).toBool();
+            const bool inGutter = inTree && mouseEv->pos().x() < 18;
+
+            if (hasKids && (inGutter || isGroup)) {
+                ui->listAssets->setExpanded(currentIndex, !ui->listAssets->isExpanded(currentIndex));
+            } else if (!isGroup) {
+                openIPFSForAsset(currentIndex);
+            }
         }
     }
 
@@ -627,8 +708,21 @@ void OverviewPage::setWalletModel(WalletModel *model)
         assetFilter.reset(new AssetFilterProxy());
         assetFilter->setSourceModel(model->getAssetTableModel());
         assetFilter->sort(AssetTableModel::AssetNameRole, Qt::DescendingOrder);
-        ui->listAssets->setModel(assetFilter.get());
+
+        assetTree.reset(new AssetTreeModel());
+        assetTree->setSourceModel(model->getAssetTableModel());
+
+        // Start on the tree; assetSearchChanged() swaps to the flat filter as
+        // soon as anything is typed.
+        ui->listAssets->setModel(assetTree.get());
         ui->listAssets->setAutoFillBackground(false);
+
+        // The model resets on every balance change, and a reset drops all
+        // expansion state. Without this the list would silently re-collapse
+        // each time a transaction arrives, hiding assets the user had opened.
+        connect(assetTree.get(), &QAbstractItemModel::modelReset,
+                this, &OverviewPage::applyAssetTreeDefaults);
+        applyAssetTreeDefaults();
 
         ui->assetVerticalSpaceWidget->setStyleSheet("background-color: transparent");
         ui->assetVerticalSpaceWidget2->setStyleSheet("background-color: transparent");
@@ -700,11 +794,55 @@ void OverviewPage::showAssets()
     }
 }
 
+void OverviewPage::applyAssetTreeDefaults()
+{
+    if (!assetTree || ui->listAssets->model() != assetTree.get())
+        return;
+
+    // Spendable assets are always visible; only the "# N" unique bundles start
+    // closed. An asset that is not on screen reads as an asset that is gone —
+    // in a wallet that is not an inconvenience, it is a missing balance. The
+    // bundles are safe to close because their row already states the count, so
+    // nothing looks lost, and they are the only thing large enough to push the
+    // RVN balance and the transaction list off screen.
+    ui->listAssets->expandAll();
+
+    const int roots = assetTree->rowCount(QModelIndex());
+    for (int i = 0; i < roots; ++i) {
+        const QModelIndex root = assetTree->index(i, 0, QModelIndex());
+        const int children = assetTree->rowCount(root);
+        for (int j = 0; j < children; ++j) {
+            const QModelIndex child = assetTree->index(j, 0, root);
+            if (child.data(AssetTreeModel::GroupCountRole).toInt() > 0)
+                ui->listAssets->collapse(child);
+        }
+    }
+}
+
 void OverviewPage::assetSearchChanged()
 {
-    if (!assetFilter)
+    if (!assetFilter || !assetTree)
         return;
-    assetFilter->setAssetNameContains(ui->assetSearch->text());
+
+    const QString needle = ui->assetSearch->text();
+    assetFilter->setAssetNameContains(needle);
+
+    // Filtering a tree goes wrong both ways: keep parents of matches and the
+    // tree is full of rows the user did not search for; auto-expand and one
+    // keystroke turns eight collapsed roots into forty visible rows. A flat
+    // list of matches is what someone typing into a search box is asking for,
+    // and each row carries its full name, so the parent context is not lost.
+    QAbstractItemModel *wanted = needle.isEmpty()
+        ? static_cast<QAbstractItemModel *>(assetTree.get())
+        : static_cast<QAbstractItemModel *>(assetFilter.get());
+
+    if (ui->listAssets->model() != wanted) {
+        ui->listAssets->setModel(wanted);
+        // Coming back from a search re-attaches the tree with no expansion
+        // state, so restore the default rather than leaving everything closed.
+        if (wanted == assetTree.get())
+            applyAssetTreeDefaults();
+    }
 }
 
 void OverviewPage::openIPFSForAsset(const QModelIndex &index)

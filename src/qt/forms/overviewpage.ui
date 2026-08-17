@@ -635,7 +635,7 @@
              </widget>
             </item>
             <item>
-             <widget class="QListView" name="listAssets">
+             <widget class="QTreeView" name="listAssets">
               <property name="frameShape">
                <enum>QFrame::NoFrame</enum>
               </property>
@@ -644,6 +644,18 @@
               </property>
               <property name="verticalScrollMode">
                <enum>QAbstractItemView::ScrollPerItem</enum>
+              </property>
+              <property name="headerHidden">
+               <bool>true</bool>
+              </property>
+              <property name="rootIsDecorated">
+               <bool>true</bool>
+              </property>
+              <property name="indentation">
+               <number>0</number>
+              </property>
+              <property name="uniformRowHeights">
+               <bool>true</bool>
               </property>
              </widget>
             </item>

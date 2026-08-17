@@ -19,6 +19,7 @@ class TxViewDelegate;
 class PlatformStyle;
 class WalletModel;
 class AssetFilterProxy;
+class AssetTreeModel;
 
 class AssetViewDelegate;
 
@@ -73,6 +74,11 @@ private:
     TxViewDelegate *txdelegate;
     std::unique_ptr<TransactionFilterProxy> filter;
     std::unique_ptr<AssetFilterProxy> assetFilter;
+    /** Groups assets by their name path. Shown when the search box is empty;
+        searching swaps the view back to the flat filtered list, because a
+        filtered tree either hides matches behind collapsed parents or expands
+        everything on the first keystroke. */
+    std::unique_ptr<AssetTreeModel> assetTree;
 
     AssetViewDelegate *assetdelegate;
     QMenu *contextMenu;
@@ -92,6 +98,10 @@ private Q_SLOTS:
     void updateWatchOnlyLabels(bool showWatchOnly);
     void handleOutOfSyncWarningClicks();
     void assetSearchChanged();
+    /** Re-applies the tree's default expansion after every rebuild. The model
+        resets itself whenever a balance changes, which clears expansion state,
+        so this has to run on each reset rather than once at startup. */
+    void applyAssetTreeDefaults();
 };
 
 #endif // RAVEN_QT_OVERVIEWPAGE_H

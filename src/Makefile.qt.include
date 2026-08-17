@@ -153,6 +153,7 @@ QT_MOC_CPP = \
   qt/moc_optionsdialog.cpp \
   qt/moc_optionsmodel.cpp \
   qt/moc_assettablemodel.cpp \
+  qt/moc_assettreemodel.cpp \
   qt/moc_overviewpage.cpp \
   qt/moc_myrestrictedassettablemodel.cpp \
   qt/moc_peertablemodel.cpp \
@@ -244,6 +245,7 @@ RAVEN_QT_H = \
   qt/optionsdialog.h \
   qt/optionsmodel.h \
   qt/assettablemodel.h \
+  qt/assettreemodel.h \
   qt/overviewpage.h \
   qt/paymentrequestplus.h \
   qt/paymentserver.h \
@@ -408,6 +410,7 @@ RAVEN_QT_BASE_CPP = \
   qt/optionsdialog.cpp \
   qt/optionsmodel.cpp \
   qt/assettablemodel.cpp \
+  qt/assettreemodel.cpp \
   qt/peertablemodel.cpp \
   qt/platformstyle.cpp \
   qt/qvalidatedlineedit.cpp \

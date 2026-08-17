@@ -48,6 +48,7 @@
 #include <QDoubleValidator>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QProcess>
 #include <QFont>
 #include <QLineEdit>
 #include <QSettings>
@@ -858,6 +859,16 @@ void setClipboard(const QString& str)
 
 bool openUrlOrCopy(const QUrl& url, QWidget* parent)
 {
+#ifdef Q_OS_MAC
+    // On macOS QDesktopServices::openUrl() reports success even when nothing
+    // opens — LaunchServices declines quietly for an ad-hoc signed bundle, and
+    // Qt has no way to tell. That made the clipboard fallback below unreachable
+    // and left the IPFS action looking like a dead button. `open` does the same
+    // job and actually tells us whether it launched.
+    if (QProcess::startDetached("/usr/bin/open", QStringList() << url.toString()))
+        return true;
+#endif
+
     if (QDesktopServices::openUrl(url))
         return true;
 
